@@ -86,10 +86,6 @@ window.SITE_CONTENT = {
       "en": "I am Jingtao Zhu, an undergraduate at the School of Artificial Intelligence, Anhui Agricultural University."
     },
     {
-      "zh": "将于 2027 年 6 月进入中国农业大学信息与电气工程学院攻读硕士学位。",
-      "en": "In June 2027, I will begin my M.S. at the College of Information and Electrical Engineering, China Agricultural University."
-    },
-    {
       "zh": "本科期间 GPA 4.35/5.0，CET-4 511，CET-6 463；参与完成省级大学生创新创业训练计划项目，并登记软件著作权 1 项。",
       "en": "My undergraduate GPA is 4.35/5.0; CET-4: 511; CET-6: 463. I also completed a provincial undergraduate innovation and entrepreneurship training project and registered one software copyright."
     },
@@ -103,8 +99,8 @@ window.SITE_CONTENT = {
     {
       "title": { "zh": "扰动观测器与控制", "en": "Disturbance observers & control" },
       "description": {
-        "zh": "在测量不确定性下，研究低阶与高阶 ϵ 型扰动观测器，在更小的观测器增益下实现更快、更稳定的收敛；相关成果以第一作者发表于 European Journal of Control（2026）。",
-        "en": "Working on low- and higher-order ϵ-type disturbance observers that achieve faster, more stable convergence with a smaller observer gain under measurement uncertainty. The work is published as a first-author paper in European Journal of Control (2026)."
+        "zh": "研究控制算法，重点关注扰动观测器的设计与分析，以及测量不确定性下的控制性能。",
+        "en": "Researching control algorithms, with a focus on the design and analysis of disturbance observers and on control performance under measurement uncertainty."
       }
     },
     {
