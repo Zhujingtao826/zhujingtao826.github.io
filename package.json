@@ -1,12 +1,11 @@
 {
   "name": "jingtao-zhu-academic-homepage",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "Bilingual academic homepage for Jingtao Zhu (祝京涛), built as a zero-dependency static site for GitHub Pages.",
+  "description": "A quiet, bilingual three-section academic homepage for Jingtao Zhu (祝京涛), built as a zero-dependency static site for GitHub Pages.",
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "start": "node scripts/dev.mjs",
-    "check": "node scripts/check.mjs",
-    "fonts": "python scripts/build-fonts.py"
+    "check": "node scripts/check.mjs"
   }
 }

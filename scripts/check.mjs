@@ -1,412 +1,279 @@
 #!/usr/bin/env node
 /**
- * Content sanity check — no dependencies.
- * Run: npm run check
- *
- * Catches the mistakes that are easy to make while editing content.js:
- * syntax errors, missing bilingual fields, wrong array/object shapes,
- * unknown diagram/status keys, duplicate ids, broken anchors or local files,
- * invalid DOI/email formats, and stale "featured" flags.
+ * 轻量内容检查：在提交前发现 content.js 中常见的漏写、错字和失效链接。
+ * 用法：npm run check
  */
 
-import { readFileSync, existsSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { resolve, join, dirname, isAbsolute } from 'node:path';
 import vm from 'node:vm';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const fails = [];
-const warns = [];
-const fail = (message) => fails.push(message);
-const warn = (message) => warns.push(message);
+const errors = [];
+const info = [];
 
-let content;
-try {
-  const code = readFileSync(resolve(root, 'content.js'), 'utf8');
-  const sandbox = { window: {} };
-  vm.runInNewContext(code, sandbox, { filename: 'content.js', timeout: 1500 });
-  content = sandbox.window.SITE_CONTENT;
-} catch (error) {
-  console.error(`\n✗ content.js 有语法错误：\n  ${error.message}\n`);
-  console.error('  常见原因：少了引号 / 逗号 / 花括号，或最后一项后面多了不配对的符号。\n');
-  process.exit(1);
+function fail(message) {
+  errors.push(message);
 }
 
-if (!content || typeof content !== 'object' || Array.isArray(content)) {
-  console.error('✗ content.js 没有生成 window.SITE_CONTENT。');
-  process.exit(1);
+function isPlainObject(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const isPair = (value) => isObject(value) && typeof value.zh === 'string' && typeof value.en === 'string';
-const isNonEmptyString = (value) => typeof value === 'string' && value.trim().length > 0;
+function isPair(value) {
+  return isPlainObject(value) &&
+    typeof value.zh === 'string' && value.zh.trim().length > 0 &&
+    typeof value.en === 'string' && value.en.trim().length > 0;
+}
 
-function requirePair(value, label, { allowEmpty = false } = {}) {
+function isText(value) {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function checkPair(value, path) {
   if (!isPair(value)) {
-    fail(`${label} 需要同时有 zh 与 en 两个字段。`);
-    return false;
-  }
-  if (!allowEmpty && (!value.zh.trim() || !value.en.trim())) {
-    fail(`${label} 的 zh 或 en 为空。`);
+    fail(`${path} 需要同时有非空的中文（zh）和英文（en），例如 { zh: "……", en: "……" }。`);
     return false;
   }
   return true;
 }
 
-function requireArray(value, label, { min = 0 } = {}) {
-  if (!Array.isArray(value)) {
-    fail(`${label} 应该是数组（用 [ ... ] 包起来）。`);
-    return [];
-  }
-  if (value.length < min) fail(`${label} 至少需要 ${min} 项。`);
-  return value;
-}
-
-function checkOptionalStringOrPair(value, label) {
-  if (value == null || value === '') return;
-  if (typeof value === 'string') return;
-  if (!isPair(value)) fail(`${label} 应该是字符串，或 { "zh": "…", "en": "…" } 形式。`);
-}
-
-const ALLOWED_ANCHORS = new Set(['top', 'updates', 'about', 'research', 'publications', 'projects', 'awards', 'contact', 'main']);
-
-function checkHref(value, label) {
-  if (value == null || value === '') return;
-  if (typeof value !== 'string') {
-    fail(`${label} 应该是字符串链接。`);
+// GitHub Pages 区分大小写；Windows 的 existsSync 不区分，所以逐级核对文件名。
+function checkLocalFile(value, path) {
+  let localPath;
+  try {
+    localPath = decodeURIComponent(value.split('#')[0].split('?')[0]);
+  } catch (error) {
+    fail(`${path} 的路径包含无效的转义字符：${value}`);
     return;
   }
-  if (value.startsWith('#')) {
-    if (value.length > 1 && !ALLOWED_ANCHORS.has(value.slice(1))) {
-      warn(`${label} 指向未知的页内锚点：${value}（可用：#about #research #publications #projects #awards #contact #updates #top）`);
-    }
+  if (isAbsolute(localPath) || /^[A-Za-z]:/.test(localPath)) {
+    fail(`${path} 请使用站内相对路径（例如 assets/files/cv.pdf），不要用电脑上的绝对路径：${value}`);
     return;
   }
-  if (value.startsWith('mailto:')) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.slice(7))) fail(`${label} 的 mailto 地址格式不正确：${value}`);
+  const parts = localPath.replace(/\\/g, '/').split('/').filter((part) => part && part !== '.');
+  if (!parts.length || parts.includes('..')) {
+    fail(`${path} 的路径不正确：${value}`);
     return;
   }
-  if (/^https?:\/\//i.test(value)) {
+  let current = root;
+  for (const part of parts) {
+    let entries;
     try {
-      const u = new URL(value);
-      if (!u.hostname) fail(`${label} 不是完整网址：${value}`);
-    } catch (_) {
-      fail(`${label} 不是有效网址：${value}`);
+      entries = readdirSync(current);
+    } catch (error) {
+      fail(`${path} 指向的目录不存在：${value}`);
+      return;
     }
-    if (/^http:\/\//i.test(value)) warn(`${label} 使用了 http，建议改为 https：${value}`);
-    return;
-  }
-  const isRelative = !/^[a-z][a-z0-9+.-]*:/i.test(value) && !value.startsWith('//');
-  if (isRelative && !value.includes('..')) {
-    const cleanPath = value.split('#')[0].split('?')[0];
-    if (cleanPath && !existsSync(resolve(root, cleanPath))) {
-      fail(`${label} 指向的本地文件不存在：${value}`);
+    if (!entries.includes(part)) {
+      const loose = entries.find((entry) => entry.toLowerCase() === part.toLowerCase());
+      fail(loose
+        ? `${path} 的大小写不一致：磁盘上是 “${loose}”，链接里写的是 “${part}”。GitHub Pages 区分大小写。`
+        : `${path} 指向的本地文件不存在：${value}`);
+      return;
     }
+    current = join(current, part);
+  }
+  if (!statSync(current).isFile()) {
+    fail(`${path} 指向的是文件夹，不是文件：${value}（例如简历应写到具体文件 assets/files/cv.pdf）。`);
+  }
+}
+
+function checkHref(href, path) {
+  if (!isText(href)) {
+    fail(`${path} 缺少链接地址。`);
     return;
   }
-  fail(`${label} 是不支持的链接（仅允许 http(s)、mailto、页内锚点或仓库内相对路径）：${value}`);
-}
-
-const requiredTop = ['meta', 'ui', 'sections', 'profile', 'hero', 'about', 'updates', 'research', 'publications', 'projects', 'awards', 'contact', 'footer'];
-requiredTop.forEach((key) => {
-  if (!(key in content)) fail(`缺少顶层字段：${key}`);
-});
-
-/* ---------------------------- meta + head ---------------------------- */
-
-if (content.meta) {
-  requirePair(content.meta.title, 'meta.title');
-  requirePair(content.meta.description, 'meta.description');
-  requirePair(content.meta.ogImageAlt, 'meta.ogImageAlt');
-  if (!isNonEmptyString(content.meta.url)) fail('meta.url 为空（应为站点完整地址）。');
-  if (content.meta.url && !/^https:\/\/[^\s/]+\//.test(content.meta.url)) warn('meta.url 建议填 https:// 开头的完整站点地址。');
-  if (!isNonEmptyString(content.meta.ogImage)) fail('meta.ogImage 为空。');
-  if (!/^\d{4}\.\d{2}$/.test(content.meta.lastUpdated || '')) warn('meta.lastUpdated 建议使用 2026.12 这种格式。');
-  checkHref(content.meta.ogImage, 'meta.ogImage');
-}
-
-/* ---------------------------- profile ---------------------------- */
-
-if (content.profile) {
-  const p = content.profile;
-  requirePair(p.name, 'profile.name');
-  if (!isNonEmptyString(p.latinName)) fail('profile.latinName 为空（首屏英文名用）。');
-  if (!isNonEmptyString(p.chineseName)) fail('profile.chineseName 为空（首屏中文名用）。');
-  requirePair(p.role, 'profile.role');
-  requirePair(p.affiliation, 'profile.affiliation');
-  requirePair(p.photoAlt, 'profile.photoAlt');
-  if (!isNonEmptyString(p.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) fail('profile.email 格式不正确。');
-  checkHref(p.github, 'profile.github');
-  checkHref(p.photo, 'profile.photo');
-  if (p.links !== undefined) {
-    requireArray(p.links, 'profile.links').forEach((link, index) => {
-      if (!isObject(link)) return fail(`profile.links[${index}] 应该是对象。`);
-      requirePair(link.label, `profile.links[${index}].label`);
-      checkHref(link.href, `profile.links[${index}].href`);
-    });
-  }
-}
-
-/* ---------------------------- sections / hero ---------------------------- */
-
-const sectionIds = ['about', 'research', 'publications', 'projects', 'awards', 'contact'];
-sectionIds.forEach((id) => {
-  const section = content.sections?.[id];
-  if (!section) {
-    fail(`sections 缺少 ${id}`);
+  const value = href.trim();
+  if (/^https?:\/\//i.test(value) || /^mailto:/i.test(value) || /^tel:/i.test(value)) return;
+  if (/^(javascript|data):/i.test(value)) {
+    fail(`${path} 使用了不安全的链接协议，请改用 https:// 或站内文件路径。`);
     return;
   }
-  requirePair(section.nav, `sections.${id}.nav`);
-  requirePair(section.title, `sections.${id}.title`);
-  checkOptionalStringOrPair(section.dek, `sections.${id}.dek`);
-});
+  if (value.startsWith('#')) return;
 
-if (content.hero) {
-  const h = content.hero;
-  requirePair(h.statement, 'hero.statement');
-  requirePair(h.news?.label, 'hero.news.label');
-  requirePair(h.news?.text, 'hero.news.text');
-  requirePair(h.figure?.label, 'hero.figure.label');
-  requirePair(h.figure?.title, 'hero.figure.title');
-  requirePair(h.figure?.caption, 'hero.figure.caption');
-  checkHref(h.news?.href, 'hero.news.href');
+  // Anything else is a local file.
+  checkLocalFile(value, path);
 }
 
-/* ---------------------------- about ---------------------------- */
+function syntaxErrorDetail(error, code) {
+  const stack = String(error && error.stack ? error.stack : '');
+  const match = stack.match(/content\.js:(\d+)(?::(\d+))?/);
+  if (!match) return error.message;
+  const lineNo = Number(match[1]);
+  const colNo = Number(match[2] || 1);
+  const sourceLine = code.split(/\r?\n/)[lineNo - 1] || '';
+  const indent = sourceLine.length - sourceLine.trimStart().length;
+  return `第 ${lineNo} 行附近有语法错误：${error.message}\n    第 ${lineNo} 行：${sourceLine.trim()}\n    ${' '.repeat(Math.max(0, colNo - 1 - indent))}^`;
+}
 
-if (content.about) {
-  const a = content.about;
-  requirePair(a.lead, 'about.lead');
-  const paragraphs = requireArray(a.paragraphs, 'about.paragraphs', { min: 1 });
-  paragraphs.forEach((paragraph, index) => requirePair(paragraph, `about.paragraphs[${index}]`));
+function validate() {
+  const requiredFiles = ['index.html', 'style.css', 'script.js', 'content.js', 'assets/images/og-image.png', 'assets/images/favicon.svg'];
+  for (const file of requiredFiles) {
+    if (!existsSync(join(root, file))) fail(`缺少文件：${file}`);
+  }
 
-  if (!isObject(a.interests)) {
-    fail('about.interests 应该是 { "zh": [...], "en": [...] }。');
+  let content;
+  let code = '';
+  try {
+    code = readFileSync(join(root, 'content.js'), 'utf8');
+    const sandbox = { window: {} };
+    vm.runInNewContext(code, sandbox, { filename: 'content.js', timeout: 1000 });
+    content = sandbox.window.SITE_CONTENT;
+  } catch (error) {
+    fail(`content.js 无法解析，${syntaxErrorDetail(error, code)}`);
+    return null;
+  }
+  if (!isPlainObject(content)) {
+    fail('content.js 里没有找到 SITE_CONTENT 对象。');
+    return null;
+  }
+  return content;
+}
+
+const c = validate();
+
+if (c) {
+  // meta
+  if (!isPlainObject(c.meta)) {
+    fail('meta 应该是对象。');
   } else {
-    ['zh', 'en'].forEach((lang) => {
-      if (!Array.isArray(a.interests[lang]) || !a.interests[lang].length) {
-        fail(`about.interests.${lang} 应为非空数组。`);
-      } else if (a.interests[lang].some((item) => !isNonEmptyString(item))) {
-        fail(`about.interests.${lang} 里有空项或非字符串项。`);
+    checkPair(c.meta.title, 'meta.title');
+    checkPair(c.meta.description, 'meta.description');
+    if (!isText(c.meta.lastUpdated)) fail('meta.lastUpdated 应该是类似 "2026.12" 的字符串。');
+  }
+
+  // ui
+  if (!isPlainObject(c.ui)) {
+    fail('ui 应该是对象。');
+  } else {
+    for (const key of ['skip', 'language', 'lastUpdated', 'external']) {
+      checkPair(c.ui[key], `ui.${key}`);
+    }
+    for (const key of ['switchToZh', 'switchToEn']) {
+      if (!isText(c.ui[key])) fail(`ui.${key} 应该是非空字符串。`);
+    }
+  }
+
+  // profile
+  if (!isPlainObject(c.profile)) {
+    fail('profile 应该是对象。');
+  } else {
+    const p = c.profile;
+    for (const key of ['chineseName', 'latinName']) {
+      if (!isText(p[key])) fail(`profile.${key} 应该是非空字符串。`);
+    }
+    checkPair(p.role, 'profile.role');
+    checkPair(p.meta, 'profile.meta');
+    checkPair(p.affiliation, 'profile.affiliation');
+    checkPair(p.jobTitle, 'profile.jobTitle');
+    if (!isText(p.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) fail('profile.email 格式不正确。');
+    if (!isText(p.github) || !/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/?$/.test(p.github)) fail('profile.github 应该是 https://github.com/你的用户名 的形式。');
+    checkPair(p.photoAlt, 'profile.photoAlt');
+    for (const key of ['photo', 'photo2x']) {
+      if (!isText(p[key])) {
+        fail(`profile.${key} 应该是图片路径。`);
+      } else {
+        checkLocalFile(p[key], `profile.${key}`);
+      }
+    }
+    if (p.links !== undefined) {
+      if (!Array.isArray(p.links)) {
+        fail('profile.links 应该是数组（没有额外链接就写 []）。');
+      } else {
+        p.links.forEach((link, i) => {
+          if (!isPlainObject(link)) {
+            fail(`profile.links[${i}] 应该是 { label, href } 对象。`);
+            return;
+          }
+          checkPair(link.label, `profile.links[${i}].label`);
+          checkHref(link.href, `profile.links[${i}].href`);
+        });
+      }
+    }
+  }
+
+  // sections: exactly the three requested columns
+  if (!isPlainObject(c.sections)) {
+    fail('sections 应该是对象。');
+  } else {
+    const expected = ['about', 'research', 'news'];
+    const actual = Object.keys(c.sections);
+    for (const key of expected) {
+      if (!c.sections[key]) fail(`sections.${key} 缺失；页面需要个人简介、研究方向、近期动态三个栏目。`);
+      else if (!isPlainObject(c.sections[key])) fail(`sections.${key} 应该是对象。`);
+      else checkPair(c.sections[key].title, `sections.${key}.title`);
+    }
+    const extra = actual.filter((key) => !expected.includes(key));
+    if (extra.length) fail(`sections 里有不认识的栏目：${extra.join('、')}。这版页面只展示 about / research / news 三栏。`);
+  }
+
+  // about
+  if (!Array.isArray(c.about) || c.about.length === 0) {
+    fail('about 应该是非空数组，每一项是一段中英双语文字。');
+  } else {
+    c.about.forEach((paragraph, i) => checkPair(paragraph, `about[${i}]`));
+    info.push(`个人简介    ${c.about.length} 段`);
+  }
+
+  // research
+  if (!Array.isArray(c.research) || c.research.length === 0) {
+    fail('research 应该是非空数组，每一项是一个研究方向。');
+  } else {
+    c.research.forEach((item, i) => {
+      if (!isPlainObject(item)) {
+        fail(`research[${i}] 应该是 { title, description } 对象。`);
+        return;
+      }
+      checkPair(item.title, `research[${i}].title`);
+      checkPair(item.description, `research[${i}].description`);
+    });
+    info.push(`研究方向    ${c.research.length} 项`);
+  }
+
+  // news
+  if (!Array.isArray(c.news) || c.news.length === 0) {
+    fail('news 应该是非空数组，每一项是一条近期动态。');
+  } else {
+    c.news.forEach((item, i) => {
+      if (!isPlainObject(item)) {
+        fail(`news[${i}] 应该是 { date, text } 对象。`);
+        return;
+      }
+      if (!isText(item.date)) fail(`news[${i}].date 应该是类似 "2026.11" 的日期文字。`);
+      if (item.iso !== undefined && (typeof item.iso !== 'string' || !/^\d{4}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)?$/.test(item.iso))) {
+        fail(`news[${i}].iso 应该是 "2026"、"2026-11" 或 "2026-11-15" 这样的日期（也可以直接删掉 iso）。`);
+      }
+      checkPair(item.text, `news[${i}].text`);
+      if (item.links !== undefined) {
+        if (!Array.isArray(item.links)) {
+          fail(`news[${i}].links 应该是数组（不需要链接就删掉这个字段）。`);
+        } else {
+          item.links.forEach((link, j) => {
+            if (!isPlainObject(link)) {
+              fail(`news[${i}].links[${j}] 应该是 { label, href } 对象。`);
+              return;
+            }
+            checkPair(link.label, `news[${i}].links[${j}].label`);
+            checkHref(link.href, `news[${i}].links[${j}].href`);
+          });
+        }
       }
     });
-  }
-
-  const edu = a.education;
-  if (!isObject(edu)) {
-    fail('about.education 缺失或格式不对。');
-  } else {
-    ['label', 'school', 'program', 'period'].forEach((key) => requirePair(edu[key], `about.education.${key}`));
-    const details = requireArray(edu.details, 'about.education.details');
-    details.forEach((detail, index) => {
-      if (!isObject(detail)) return fail(`about.education.details[${index}] 应该是对象。`);
-      requirePair(detail.label, `about.education.details[${index}].label`);
-      if (!isNonEmptyString(detail.value)) fail(`about.education.details[${index}].value 为空。`);
-    });
-  }
-
-  const group = a.group;
-  if (!isObject(group)) {
-    fail('about.group 缺失或格式不对。');
-  } else {
-    ['label', 'name', 'period', 'focus'].forEach((key) => requirePair(group[key], `about.group.${key}`));
+    info.push(`近期动态    ${c.news.length} 条`);
   }
 }
 
-/* ---------------------------- updates ---------------------------- */
+console.log('\n祝京涛 · 学术主页内容检查\n');
+for (const line of info) console.log('  ' + line);
+console.log('');
 
-if (!Array.isArray(content.updates)) {
-  fail('updates 应该是数组（最新一条放最前面）。');
-} else {
-  content.updates.forEach((item, index) => {
-    if (!isObject(item)) return fail(`updates[${index}] 应该是对象。`);
-    requirePair(item.text, `updates[${index}].text`);
-    if (!isNonEmptyString(item.date)) fail(`updates[${index}].date 为空。`);
-    if (item.iso !== undefined && !/^\d{4}(-\d{2})?$/.test(item.iso)) {
-      warn(`updates[${index}].iso 建议写成 2027-03 或 2027；当前为 ${item.iso}。`);
-    } else if (item.iso === undefined) {
-      warn(`updates[${index}] 没有 iso 字段，<time> 会直接使用 date（建议补上，如 "iso": "2027-03"）。`);
-    }
-    checkHref(item.href, `updates[${index}].href`);
-  });
-}
-
-/* ---------------------------- research ---------------------------- */
-
-const researchIds = new Set();
-const ALLOWED_FIGURES = new Set(['observer', 'clustering', 'rag']);
-const research = Array.isArray(content.research) ? content.research : [];
-if (!Array.isArray(content.research) || research.length < 1) fail('research 至少要有一条。');
-research.forEach((item, index) => {
-  const label = `research[${index}]`;
-  if (!isObject(item)) return fail(`${label} 应该是对象。`);
-  requirePair(item.title, `${label}.title`);
-  requirePair(item.tagline, `${label}.tagline`);
-  requirePair(item.description, `${label}.description`);
-  requirePair(item.figureCaption, `${label}.figureCaption`);
-  if (!isNonEmptyString(item.id)) fail(`${label} 缺少 id。`);
-  else if (researchIds.has(item.id)) fail(`${label}.id 与前面的条目重复：${item.id}`);
-  else researchIds.add(item.id);
-  if (!ALLOWED_FIGURES.has(item.figure)) {
-    fail(`${label}.figure 只能是 ${[...ALLOWED_FIGURES].join(' / ')}（当前：${item.figure}）。`);
-  }
-  if (!isObject(item.keywords) || !Array.isArray(item.keywords.zh) || !Array.isArray(item.keywords.en)) {
-    fail(`${label}.keywords 需要 zh 与 en 两个数组。`);
-  }
-});
-
-/* ---------------------------- publications ---------------------------- */
-
-const pubIds = new Set();
-const publications = Array.isArray(content.publications) ? content.publications : [];
-if (!Array.isArray(content.publications) || publications.length < 1) fail('publications 至少要有一条。');
-let featuredCount = 0;
-publications.forEach((pub, index) => {
-  const label = `publications[${index}]`;
-  if (!isObject(pub)) return fail(`${label} 应该是对象。`);
-  if (!isNonEmptyString(pub.title)) fail(`${label}.title 为空。`);
-  if (!isNonEmptyString(pub.id)) fail(`${label} 缺少 id。`);
-  else if (pubIds.has(pub.id)) fail(`${label}.id 与前面的条目重复：${pub.id}`);
-  else pubIds.add(pub.id);
-  if (!Array.isArray(pub.authors) || !pub.authors.length) {
-    fail(`${label}.authors 应为非空数组。`);
-  } else {
-    pub.authors.forEach((author, authorIndex) => {
-      if (!isObject(author) || !isNonEmptyString(author.name)) fail(`${label}.authors[${authorIndex}].name 为空。`);
-    });
-    if (!pub.authors.some((author) => author && author.self)) warn(`${label} 没有标记 self: true 的作者，页面上不会突出显示你的名字。`);
-  }
-  requirePair(pub.status, `${label}.status`);
-  requirePair(pub.role, `${label}.role`);
-  requirePair(pub.details, `${label}.details`);
-  requirePair(pub.summary, `${label}.summary`);
-  checkOptionalStringOrPair(pub.venue, `${label}.venue`);
-  if (pub.statusKey !== undefined && !['published', 'manuscript'].includes(pub.statusKey)) {
-    fail(`${label}.statusKey 只能是 "published" 或 "manuscript"（当前：${pub.statusKey}）。`);
-  }
-  if (pub.featured !== undefined && typeof pub.featured !== 'boolean') fail(`${label}.featured 应为 true 或 false。`);
-  if (pub.featured === true) featuredCount += 1;
-  if (pub.doi && !/^10\.\d{4,9}\/\S+$/.test(pub.doi)) fail(`${label}.doi 格式可疑：${pub.doi}`);
-  if (pub.doi && pub.url && !pub.url.includes(pub.doi)) warn(`${label}.url 与 doi 不一致，请确认。`);
-  checkHref(pub.url, `${label}.url`);
-  if (pub.bibtex !== undefined && pub.bibtex !== '' && !String(pub.bibtex).includes('@')) warn(`${label}.bibtex 看起来不像 BibTeX（缺少 @）。`);
-});
-
-if (publications.length) {
-  if (featuredCount > 1) fail(`publications 里有 ${featuredCount} 条 featured: true；只能把一篇设为重点展示的大卡片。`);
-  if (featuredCount === 0) warn('publications 里没有 featured: true；目前默认第一篇作为重点展示。想换重点文章，就把目标条目的 featured 设为 true，其余设为 false。');
-}
-
-/* ---------------------------- projects ---------------------------- */
-
-const projectIds = new Set();
-const projects = Array.isArray(content.projects) ? content.projects : [];
-if (!Array.isArray(content.projects) || projects.length < 1) fail('projects 至少要有一条。');
-projects.forEach((project, index) => {
-  const label = `projects[${index}]`;
-  if (!isObject(project)) return fail(`${label} 应该是对象。`);
-  requirePair(project.tag, `${label}.tag`);
-  requirePair(project.title, `${label}.title`);
-  requirePair(project.description, `${label}.description`);
-  checkOptionalStringOrPair(project.meta, `${label}.meta`);
-  if (project.id !== undefined) {
-    if (!isNonEmptyString(project.id)) fail(`${label}.id 不应为空。`);
-    else if (projectIds.has(project.id)) fail(`${label}.id 与前面的项目重复：${project.id}`);
-    else projectIds.add(project.id);
-  }
-  if (project.links !== undefined) {
-    requireArray(project.links, `${label}.links`).forEach((link, linkIndex) => {
-      if (!isObject(link)) return fail(`${label}.links[${linkIndex}] 应该是对象。`);
-      requirePair(link.label, `${label}.links[${linkIndex}].label`);
-      checkHref(link.href, `${label}.links[${linkIndex}].href`);
-    });
-  }
-});
-
-/* ---------------------------- awards ---------------------------- */
-
-['competitions', 'honors'].forEach((key) => {
-  const group = content.awards?.[key];
-  if (!isObject(group)) {
-    fail(`awards 缺少 ${key}`);
-    return;
-  }
-  requirePair(group.label, `awards.${key}.label`);
-  requirePair(group.summary, `awards.${key}.summary`);
-  const items = requireArray(group.items, `awards.${key}.items`, { min: 1 });
-  items.forEach((item, index) => {
-    const label = `awards.${key}.items[${index}]`;
-    if (!isObject(item)) return fail(`${label} 应该是对象。`);
-    requirePair(item.title, `${label}.title`);
-    if (!isNonEmptyString(item.year)) fail(`${label}.year 为空。`);
-    if (item.prize !== undefined) requirePair(item.prize, `${label}.prize`);
-    if (item.note !== undefined) requirePair(item.note, `${label}.note`);
-  });
-});
-
-/* ---------------------------- contact + footer + ui ---------------------------- */
-
-if (content.contact) {
-  requirePair(content.contact.headline, 'contact.headline');
-  requirePair(content.contact.body, 'contact.body');
-  requirePair(content.contact.emailNote, 'contact.emailNote');
-  requirePair(content.contact.githubLabel, 'contact.githubLabel');
-}
-if (content.footer) requirePair(content.footer.motto, 'footer.motto');
-
-['skip', 'navLabel', 'menuOpen', 'menuClose', 'language', 'emailMe', 'readPaper', 'copyEmail', 'emailCopied', 'copyBibtex', 'bibtexCopied', 'copyFailed', 'viewPaper', 'backToTop', 'lastUpdated', 'viewSource', 'external', 'figure', 'updates', 'interests', 'schematic'].forEach((key) => {
-  requirePair(content.ui?.[key], `ui.${key}`);
-});
-checkHref(content.profile?.github, 'profile.github');
-
-/* ---------------------------- generic link walk ---------------------------- */
-
-function walk(value, path) {
-  if (value == null) return;
-  if (Array.isArray(value)) {
-    value.forEach((entry, index) => walk(entry, `${path}[${index}]`));
-    return;
-  }
-  if (typeof value !== 'object') return;
-  for (const [key, child] of Object.entries(value)) {
-    if (key === 'href' || key === 'url') checkHref(child, `${path}.${key}`);
-    walk(child, `${path}.${key}`);
-  }
-}
-walk(content, 'content');
-
-/* ---------------------------- assets, placeholders, stats ---------------------------- */
-
-[content.profile?.photo, content.meta?.ogImage].forEach((path, index) => {
-  if (path && !existsSync(resolve(root, path))) fail(`${index === 0 ? 'profile.photo' : 'meta.ogImage'} 指向的图片不存在：${path}`);
-});
-
-const serialized = JSON.stringify(content);
-if (/lorem ipsum|TODO|FIXME|example\.com/i.test(serialized)) warn('内容中出现了 Lorem / TODO / FIXME / example.com 等占位词，请确认。');
-
-const cjkCount = (serialized.match(/[\u4e00-\u9fff]/g) || []).length;
-const englishCount = (serialized.match(/[A-Za-z]/g) || []).length;
-
-console.log('\n祝京涛 · 学术主页内容检查');
-console.log('────────────────────────────────');
-console.log(`  研究方向      ${research.length}`);
-console.log(`  论文          ${publications.length}`);
-console.log(`  项目          ${projects.length}`);
-console.log(`  竞赛 / 荣誉   ${content.awards?.competitions?.items?.length ?? 0} / ${content.awards?.honors?.items?.length ?? 0}`);
-console.log(`  动态          ${Array.isArray(content.updates) ? content.updates.length : 0}`);
-console.log(`  文本量        中文 ${cjkCount} 字 · 英文 ${englishCount} 字符`);
-console.log('────────────────────────────────');
-
-if (warns.length) {
-  console.log(`\n提醒 (${warns.length})：`);
-  warns.forEach((message) => console.log(`  · ${message}`));
-}
-
-if (fails.length) {
-  console.error(`\n✗ 发现 ${fails.length} 个问题：`);
-  fails.forEach((message) => console.error(`  · ${message}`));
-  console.error('\n请修正 content.js 后重新运行 npm run check。\n');
+if (errors.length) {
+  console.error(`✗ 发现 ${errors.length} 个问题：\n`);
+  for (const error of errors) console.error('  · ' + error);
+  console.error('\n请修改 content.js 后重跑 npm run check。\n');
   process.exit(1);
 }
 
-console.log('\n✓ 内容结构检查通过。可以运行 npm run dev 预览，或直接提交。\n');
+console.log('✓ 内容检查通过。运行 npm run dev 预览，或提交后等待 GitHub Pages 更新。\n');

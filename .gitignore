@@ -1,12 +1,9 @@
-# Local research, tooling, and review artefacts — not part of the published site
+# Local research and tooling artefacts — not part of the published site
 _research/
 _tools/
 _old_repo/
 _old_repo.zip
 node_modules/
-.impeccable/review/
-.impeccable/build/
-.impeccable/mocks/
 .DS_Store
 Thumbs.db
 *.log
