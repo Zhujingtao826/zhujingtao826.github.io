@@ -149,6 +149,11 @@
         '<div class="entry">' + lines(item.text) + links + '</div></li>';
     }).join('');
 
+    var educationHtml = (Array.isArray(p.education) ? p.education : []).map(function (item) {
+      return '<li><span class="edu-period">' + esc(item.period) + '</span>' +
+        '<span class="edu-text">' + lines(item.text) + '</span></li>';
+    }).join('');
+
     var year = new Date().getFullYear();
     var extraLinks = (Array.isArray(p.links) ? p.links : []).map(function (link) {
       var label = tr(link.label);
@@ -173,8 +178,7 @@
         '</figure>' +
         '<div class="identity">' +
           '<h1>' + esc(nameMain) + '<span class="alt" lang="' + altLang + '">' + esc(nameAlt) + '</span></h1>' +
-          '<p class="meta">' + lines(p.role) + '</p>' +
-          '<p class="meta secondary">' + lines(p.meta) + '</p>' +
+          '<ul class="education" aria-label="' + esc(tr(ui.education)) + '">' + educationHtml + '</ul>' +
           '<div class="links">' +
             '<a href="mailto:' + esc(p.email) + '">' + esc(p.email) + '</a>' +
             '<span class="dot" aria-hidden="true">·</span>' +

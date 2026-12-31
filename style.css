@@ -206,20 +206,36 @@ h1 .alt {
   white-space: nowrap;
 }
 
-.meta {
-  margin: 0 0 2px;
-  color: var(--ink);
-  font-size: 16px;
-  line-height: 1.68;
-  letter-spacing: 0.01em;
-  overflow-wrap: anywhere;
+.education {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: grid;
+  row-gap: 3px;
 }
 
-.meta.secondary {
-  margin-top: 3px;
+.education li {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: baseline;
+}
+
+.edu-period {
   color: var(--muted);
-  font-size: 14.5px;
-  line-height: 1.7;
+  font-size: 13.5px;
+  line-height: 1.85;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.edu-text {
+  color: var(--ink);
+  font-size: 15.5px;
+  line-height: 1.72;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
 }
 
 .links {
@@ -451,12 +467,23 @@ footer .dot {
     font-size: 19px;
   }
 
-  .meta {
-    font-size: 15px;
+  .education {
+    row-gap: 6px;
   }
 
-  .meta.secondary {
-    font-size: 13.5px;
+  .education li {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .edu-period {
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+
+  .edu-text {
+    font-size: 15px;
+    line-height: 1.7;
   }
 
   .links {

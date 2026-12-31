@@ -14,10 +14,10 @@ window.SITE_CONTENT = {
       "en": "Jingtao Zhu | Anhui Agricultural University"
     },
     "description": {
-      "zh": "祝京涛，安徽农业大学数据科学与大数据技术专业 2023 级本科生，研究扰动观测器与控制、聚类与几何结构，以及视觉与检索增强大模型。",
-      "en": "Jingtao Zhu is an undergraduate in Data Science and Big Data Technology at Anhui Agricultural University, working on disturbance observers and control, clustering, computer vision, and retrieval-augmented LLMs."
+      "zh": "祝京涛，安徽农业大学人工智能学院 2023 级本科生，2027 年 6 月起将在中国农业大学信息与电气工程学院攻读硕士学位，关注大模型与强化学习、控制与估计。",
+      "en": "Jingtao Zhu is an undergraduate at the School of Artificial Intelligence, Anhui Agricultural University, and will begin his M.S. at the College of Information and Electrical Engineering, China Agricultural University, in June 2027. His interests include large language models, reinforcement learning, and control."
     },
-    "lastUpdated": "2026.12"
+    "lastUpdated": "2027.01"
   },
 
   "ui": {
@@ -26,23 +26,32 @@ window.SITE_CONTENT = {
     "switchToZh": "切换到中文",
     "switchToEn": "Switch to English",
     "lastUpdated": { "zh": "最后更新", "en": "Last updated" },
-    "external": { "zh": "在新窗口打开", "en": "Opens in a new tab" }
+    "external": { "zh": "在新窗口打开", "en": "Opens in a new tab" },
+    "education": { "zh": "教育经历", "en": "Education" }
   },
 
   "profile": {
     "chineseName": "祝京涛",
     "latinName": "Jingtao Zhu",
-    "role": {
-      "zh": "安徽农业大学 · 数据科学与大数据技术\n2023 级本科生 · GPA 4.35 / 5.0",
-      "en": "Anhui Agricultural University · Data Science and Big Data Technology\nUndergraduate, 2023–present · GPA 4.35 / 5.0"
-    },
-    "meta": {
-      "zh": "王凯、梁松教授课题组",
-      "en": "Kai Wang & Song Liang Research Group"
-    },
+    "education": [
+      {
+        "period": "2027.06–",
+        "text": {
+          "zh": "中国农业大学，信息与电气工程学院，硕士",
+          "en": "China Agricultural University, College of Information and Electrical Engineering, M.S."
+        }
+      },
+      {
+        "period": "2023.09–2027.06",
+        "text": {
+          "zh": "安徽农业大学，人工智能学院，本科",
+          "en": "Anhui Agricultural University, School of Artificial Intelligence, B.S."
+        }
+      }
+    ],
     "affiliation": {
-      "zh": "安徽农业大学",
-      "en": "Anhui Agricultural University"
+      "zh": "安徽农业大学人工智能学院",
+      "en": "School of Artificial Intelligence, Anhui Agricultural University"
     },
     "jobTitle": {
       "zh": "本科生",
@@ -73,16 +82,20 @@ window.SITE_CONTENT = {
 
   "about": [
     {
-      "zh": "我是祝京涛，安徽农业大学数据科学与大数据技术专业 2023 级本科生。",
-      "en": "I am Jingtao Zhu, an undergraduate in Data Science and Big Data Technology at Anhui Agricultural University."
+      "zh": "我是祝京涛，安徽农业大学人工智能学院 2023 级本科生。",
+      "en": "I am Jingtao Zhu, an undergraduate at the School of Artificial Intelligence, Anhui Agricultural University."
     },
     {
-      "zh": "2023 年 10 月起，我在王凯、梁松教授课题组开展机器学习、数据挖掘、自然语言处理与自动化控制方向的研究。",
-      "en": "Since October 2023, I have been working with Prof. Kai Wang and Prof. Song Liang on machine learning, data mining, natural language processing, and automatic control."
+      "zh": "将于 2027 年 6 月进入中国农业大学信息与电气工程学院攻读硕士学位。",
+      "en": "In June 2027, I will begin my M.S. at the College of Information and Electrical Engineering, China Agricultural University."
     },
     {
-      "zh": "我的研究兴趣包括深度学习、机器学习、计算机视觉、多模态大模型与控制。我喜欢从具体的系统问题出发，用数学与代码把想法验证出来；本科期间参与完成省级大学生创新创业训练计划项目，并登记软件著作权 1 项。",
-      "en": "My interests include deep learning, machine learning, computer vision, multimodal large models, and control. I enjoy starting from concrete systems problems and testing ideas with mathematics and code. I also completed a provincial undergraduate innovation and entrepreneurship training project and registered one software copyright."
+      "zh": "本科期间 GPA 4.35/5.0，CET-4 511，CET-6 463；参与完成省级大学生创新创业训练计划项目，并登记软件著作权 1 项。",
+      "en": "My undergraduate GPA is 4.35/5.0; CET-4: 511; CET-6: 463. I also completed a provincial undergraduate innovation and entrepreneurship training project and registered one software copyright."
+    },
+    {
+      "zh": "我的研究兴趣包括人工智能、大模型与强化学习，也关注控制与估计。我希望探索如何用强化学习提升大模型的推理、决策与智能体能力，喜欢从具体问题出发，用数学与代码把想法验证出来。",
+      "en": "My research interests include artificial intelligence, large language models, and reinforcement learning, alongside control and estimation. I am interested in how reinforcement learning can improve the reasoning, decision-making, and agent capabilities of large models, and I enjoy starting from concrete problems and testing ideas with mathematics and code."
     }
   ],
 
@@ -95,17 +108,10 @@ window.SITE_CONTENT = {
       }
     },
     {
-      "title": { "zh": "聚类与几何结构", "en": "Clustering & geometric structure" },
+      "title": { "zh": "大模型与强化学习", "en": "Large language models & reinforcement learning" },
       "description": {
-        "zh": "研究多条相交直线的密度聚类，探索一种改进的 DBSCAN 算法，在交点附近保留每条直线各自的簇结构；论文正在准备中。",
-        "en": "Studying density-based clustering of multiple intersecting straight lines. A modified DBSCAN algorithm is being prepared to preserve each line's cluster structure through intersections."
-      }
-    },
-    {
-      "title": { "zh": "视觉系统与检索增强大模型", "en": "Vision systems & retrieval-augmented LLMs" },
-      "description": {
-        "zh": "关注计算机视觉识别、实时数据处理流程，以及基于 LangChain 与微调大模型的检索增强生成（RAG）应用。",
-        "en": "Working with computer-vision recognition, real-time data-processing pipelines, and retrieval-augmented generation (RAG) applications built with LangChain and fine-tuned language models."
+        "zh": "关注大模型与强化学习的交叉方向，探索如何通过强化学习提升大模型的推理、决策与智能体（agent）能力，以及这些方法在真实任务中的训练与应用。",
+        "en": "Exploring the intersection of large language models and reinforcement learning: how RL can improve reasoning, decision-making, and agent capabilities in large models, and how these methods can be trained and applied to real-world tasks."
       }
     }
   ],

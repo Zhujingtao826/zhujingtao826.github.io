@@ -148,7 +148,7 @@ if (c) {
   if (!isPlainObject(c.ui)) {
     fail('ui 应该是对象。');
   } else {
-    for (const key of ['skip', 'language', 'lastUpdated', 'external']) {
+    for (const key of ['skip', 'language', 'lastUpdated', 'external', 'education']) {
       checkPair(c.ui[key], `ui.${key}`);
     }
     for (const key of ['switchToZh', 'switchToEn']) {
@@ -164,10 +164,20 @@ if (c) {
     for (const key of ['chineseName', 'latinName']) {
       if (!isText(p[key])) fail(`profile.${key} 应该是非空字符串。`);
     }
-    checkPair(p.role, 'profile.role');
-    checkPair(p.meta, 'profile.meta');
     checkPair(p.affiliation, 'profile.affiliation');
     checkPair(p.jobTitle, 'profile.jobTitle');
+    if (!Array.isArray(p.education) || p.education.length === 0) {
+      fail('profile.education 应该是非空数组，每一项是一条教育经历（period + text）。');
+    } else {
+      p.education.forEach((item, i) => {
+        if (!isPlainObject(item)) {
+          fail(`profile.education[${i}] 应该是 { period, text } 对象。`);
+          return;
+        }
+        if (!isText(item.period)) fail(`profile.education[${i}].period 应该是日期文字，例如 "2027.06–"。`);
+        checkPair(item.text, `profile.education[${i}].text`);
+      });
+    }
     if (!isText(p.email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) fail('profile.email 格式不正确。');
     if (!isText(p.github) || !/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/?$/.test(p.github)) fail('profile.github 应该是 https://github.com/你的用户名 的形式。');
     checkPair(p.photoAlt, 'profile.photoAlt');
