@@ -82,8 +82,8 @@ window.SITE_CONTENT = {
 
   "about": [
     {
-      "zh": "我是祝京涛，安徽农业大学人工智能学院 2023 级本科生。",
-      "en": "I am Jingtao Zhu, an undergraduate at the School of Artificial Intelligence, Anhui Agricultural University."
+      "zh": "将于 2027 年 6 月进入中国农业大学信息与电气工程学院攻读硕士学位。",
+      "en": "In June 2027, I will begin my M.S. at the College of Information and Electrical Engineering, China Agricultural University."
     },
     {
       "zh": "本科期间 GPA 4.35/5.0，CET-4 511，CET-6 463；参与完成省级大学生创新创业训练计划项目，并登记软件著作权 1 项。",
